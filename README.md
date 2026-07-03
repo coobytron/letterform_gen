@@ -2,6 +2,8 @@
 
 Creative coding / web experiment.
 
+Type Expieremnts with Diffustion Reaction
+
 ## Run
 
 Open `index.html` in a browser.
