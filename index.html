@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Letterform Reaction-Diffusion</title>
+    <style>
+        :root {
+            --font:   -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", Inter, Helvetica, Arial, sans-serif;
+            --bg:     #f6f4ef;
+            --ink:    #111111;
+            --muted:  #6e6a64;
+            --panel:  rgba(255,255,255,.74);
+            --line:   rgba(0,0,0,.12);
+            --accent: #ff4f1f;
+            --blue:   #0a84ff;
+            --shadow: 0 18px 60px rgba(0,0,0,.12);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: var(--font);
+            background: var(--bg);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 24px;
+            color: var(--ink);
+        }
+
+        h1 {
+            color: var(--ink);
+            margin-bottom: 20px;
+            font-weight: 600;
+            font-size: 20px;
+            letter-spacing: -0.01em;
+        }
+
+        .container {
+            background: var(--panel);
+            backdrop-filter: blur(22px);
+            -webkit-backdrop-filter: blur(22px);
+            border: 1px solid var(--line);
+            border-radius: 18px;
+            padding: 26px;
+            box-shadow: var(--shadow);
+            max-width: 1200px;
+            width: 100%;
+        }
+
+        .canvas-wrapper {
+            position: relative;
+            margin-bottom: 22px;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid var(--line);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            cursor: crosshair;
+            background: var(--bg);
+        }
+
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+
+        .control-group {
+            background: rgba(255,255,255,.5);
+            padding: 15px;
+            border-radius: 12px;
+            border: 1px solid var(--line);
+        }
+
+        .control-group.full-width {
+            grid-column: 1 / -1;
+            background: transparent;
+            border: none;
+            padding: 0;
+            padding-top: 18px;
+            border-top: 1px solid var(--line);
+            border-radius: 0;
+        }
+
+        .control-group.full-width:first-of-type {
+            border-top: none;
+            padding-top: 0;
+        }
+
+        .control-group label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: var(--ink);
+            font-size: 13px;
+        }
+
+        .control-group input[type="number"],
+        .control-group input[type="text"],
+        .control-group select {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            font-size: 14px;
+            transition: border-color .15s ease;
+            font-family: var(--font);
+            background: rgba(255,255,255,.74);
+            color: var(--ink);
+        }
+
+        .control-group input:focus,
+        .control-group select:focus {
+            outline: none;
+            border-color: var(--ink);
+        }
+
+        .control-group input[type="range"] {
+            width: 100%;
+            margin-top: 5px;
+            accent-color: var(--ink);
+        }
+
+        .value-display {
+            display: inline-block;
+            margin-left: 10px;
+            color: var(--ink);
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .buttons {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 18px;
+        }
+
+        button {
+            flex: 1;
+            min-width: 120px;
+            border-radius: 999px;
+            border: 1px solid var(--line);
+            background: rgba(255,255,255,.74);
+            color: var(--ink);
+            font: 650 12px/1 var(--font);
+            padding: 12px 16px;
+            cursor: pointer;
+            transition: all .15s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+        }
+
+        button:hover {
+            transform: translateY(-1px);
+            background: #fff;
+        }
+
+        .btn-primary {
+            background: var(--ink);
+            color: #fff;
+            border-color: var(--ink);
+        }
+
+        .btn-primary:hover {
+            background: var(--ink);
+        }
+
+        .btn-secondary {
+            /* base pill */
+        }
+
+        .btn-danger {
+            background: var(--accent);
+            color: #fff;
+            border-color: var(--accent);
+        }
+
+        .btn-danger:hover {
+            background: var(--accent);
+        }
+
+        .btn-success {
+            background: var(--blue);
+            color: #fff;
+            border-color: var(--blue);
+        }
+
+        .btn-success:hover {
+            background: var(--blue);
+        }
+
+        .info {
+            background: rgba(255,255,255,.5);
+            border: 1px solid var(--line);
+            border-left: 3px solid var(--accent);
+            padding: 15px;
+            margin-top: 18px;
+            border-radius: 12px;
+            font-size: 13px;
+            line-height: 1.6;
+            color: var(--muted);
+        }
+
+        .info strong {
+            color: var(--ink);
+        }
+
+        .pattern-select {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px;
+            flex-wrap: wrap;
+        }
+
+        .pattern-btn {
+            flex: 1;
+            padding: 8px 11px;
+            border: 1px solid var(--line);
+            background: rgba(255,255,255,.74);
+            color: var(--ink);
+            border-radius: 999px;
+            cursor: pointer;
+            transition: all .15s ease;
+            font: 650 12px/1 var(--font);
+            min-width: 80px;
+        }
+
+        .pattern-btn.active {
+            border-color: var(--blue);
+            background: var(--blue);
+            color: #fff;
+        }
+
+        .pattern-btn:hover {
+            transform: translateY(-1px);
+            background: #fff;
+        }
+
+        .pattern-btn.active:hover {
+            background: var(--blue);
+        }
+
+        .toggle-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 8px;
+        }
+
+        .toggle-btn {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid var(--line);
+            background: rgba(255,255,255,.74);
+            color: var(--ink);
+            border-radius: 999px;
+            cursor: pointer;
+            transition: all .15s ease;
+            font: 650 13px/1 var(--font);
+        }
+
+        .toggle-btn.active {
+            border-color: var(--blue);
+            background: var(--blue);
+            color: #fff;
+        }
+
+        .toggle-btn:hover {
+            transform: translateY(-1px);
+        }
+
+        .section-title {
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: .16em;
+            color: var(--muted);
+            margin-bottom: 15px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Letterform Reaction-Diffusion</h1>
+    
+    <div class="container">
+        <div class="canvas-wrapper">
+            <canvas id="canvas" width="800" height="600"></canvas>
+        </div>
+        
+        <!-- Typography Controls -->
+        <div class="control-group full-width">
+            <div class="section-title">Typography</div>
+            <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 15px; margin-bottom: 15px;">
+                <div>
+                    <label>Text</label>
+                    <input type="text" id="textInput" placeholder="Enter text..." value="REACT">
+                </div>
+                <div>
+                    <label>Font Size: <span class="value-display" id="fontSizeDisplay">120</span>px</label>
+                    <input type="range" id="fontSize" min="40" max="300" step="10" value="120">
+                </div>
+                <div>
+                    <label>Font Weight</label>
+                    <select id="fontWeight">
+                        <option value="100">Thin (100)</option>
+                        <option value="200">Ultralight (200)</option>
+                        <option value="300">Light (300)</option>
+                        <option value="400">Regular (400)</option>
+                        <option value="500">Medium (500)</option>
+                        <option value="600" selected>Semibold (600)</option>
+                        <option value="700">Bold (700)</option>
+                        <option value="800">Heavy (800)</option>
+                        <option value="900">Black (900)</option>
+                    </select>
+                </div>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                <div>
+                    <label>Font Family</label>
+                    <select id="fontFamily">
+                        <option value="-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif" selected>SF Pro Display</option>
+                        <option value="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif">SF Pro Text</option>
+                        <option value="-apple-system, BlinkMacSystemFont, 'SF Pro Rounded', sans-serif">SF Pro Rounded</option>
+                        <option value="-apple-system, BlinkMacSystemFont, 'SF Mono', monospace">SF Mono</option>
+                        <option value="'SF Compact Display', -apple-system, sans-serif">SF Compact Display</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Seed Location</label>
+                    <div class="toggle-group">
+                        <button class="toggle-btn active" onclick="setSeedMode('inside')">Inside Letters</button>
+                        <button class="toggle-btn" onclick="setSeedMode('outside')">Outside Letters</button>
+                    </div>
+                </div>
+            </div>
+            <button class="btn-primary" style="margin-top: 15px; width: 100%;" onclick="applyText()">Apply Text Mask</button>
+        </div>
+        
+        <!-- Reaction Parameters -->
+        <div class="control-group full-width">
+            <div class="section-title">Reaction Parameters</div>
+            <div class="controls">
+                <div class="control-group">
+                    <label>Feed Rate (f): <span class="value-display" id="feedDisplay">0.055</span></label>
+                    <input type="range" id="feedRate" min="0" max="0.1" step="0.001" value="0.055">
+                    <input type="number" id="feedInput" min="0" max="0.1" step="0.001" value="0.055" placeholder="Enter feed rate">
+                </div>
+                
+                <div class="control-group">
+                    <label>Kill Rate (k): <span class="value-display" id="killDisplay">0.062</span></label>
+                    <input type="range" id="killRate" min="0" max="0.1" step="0.001" value="0.062">
+                    <input type="number" id="killInput" min="0" max="0.1" step="0.001" value="0.062" placeholder="Enter kill rate">
+                </div>
+                
+                <div class="control-group">
+                    <label>Diffusion A: <span class="value-display" id="diffADisplay">1.0</span></label>
+                    <input type="range" id="diffA" min="0.1" max="2" step="0.1" value="1.0">
+                    <input type="number" id="diffAInput" min="0.1" max="2" step="0.1" value="1.0" placeholder="Enter dA">
+                </div>
+                
+                <div class="control-group">
+                    <label>Diffusion B: <span class="value-display" id="diffBDisplay">0.5</span></label>
+                    <input type="range" id="diffB" min="0.1" max="2" step="0.1" value="0.5">
+                    <input type="number" id="diffBInput" min="0.1" max="2" step="0.1" value="0.5" placeholder="Enter dB">
+                </div>
+                
+                <div class="control-group">
+                    <label>Brush Size: <span class="value-display" id="brushDisplay">20</span></label>
+                    <input type="range" id="brushSize" min="5" max="100" step="5" value="20">
+                </div>
+                
+                <div class="control-group">
+                    <label>Speed: <span class="value-display" id="timeStepDisplay">1.0</span>x</label>
+                    <input type="range" id="timeStep" min="0.1" max="3" step="0.1" value="1.0">
+                </div>
+            </div>
+        </div>
+        
+        <!-- Visual Controls -->
+        <div class="control-group full-width">
+            <div class="section-title">Visual Style</div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                <div>
+                    <label>Palette</label>
+                    <select id="palette" onchange="setColorScheme(this.value)">
+                        <option value="solar" selected>Solar</option>
+                        <option value="ink">Ink</option>
+                        <option value="ember">Ember</option>
+                        <option value="tide">Tide</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Display Mode</label>
+                    <div class="toggle-group">
+                        <button class="toggle-btn active" onclick="setInvertMode(false)">Normal</button>
+                        <button class="toggle-btn" onclick="setInvertMode(true)">Inverted</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Preset Patterns -->
+        <div class="control-group full-width">
+            <div class="section-title">Preset Patterns</div>
+            <div class="pattern-select">
+                <button class="pattern-btn" onclick="setPattern('coral')">Coral</button>
+                <button class="pattern-btn" onclick="setPattern('mitosis')">Mitosis</button>
+                <button class="pattern-btn" onclick="setPattern('spots')">Spots</button>
+                <button class="pattern-btn" onclick="setPattern('waves')">Waves</button>
+                <button class="pattern-btn" onclick="setPattern('maze')">Maze</button>
+                <button class="pattern-btn" onclick="setPattern('custom')">Custom</button>
+            </div>
+        </div>
+        
+        <!-- Action Buttons -->
+        <div class="buttons">
+            <button class="btn-primary" onclick="toggleSimulation()">
+                <span id="playPauseText">Pause</span>
+            </button>
+            <button class="btn-secondary" onclick="resetSimulation()">Reset</button>
+            <button class="btn-danger" onclick="clearSimulation()">Clear</button>
+            <button class="btn-secondary" onclick="randomize()">Randomize</button>
+            <button class="btn-success" onclick="exportImage()">Export PNG</button>
+        </div>
+        
+        <div class="info">
+            <strong>How to use:</strong> Enter text and click "Apply Text Mask" to seed the reaction from your typography. 
+            Choose whether to seed inside or outside the letters for different effects. 
+            Click and drag on the canvas to manually add chemical B. 
+            Experiment with different fonts, patterns, and palettes to create unique organic typography!
+            Use Export PNG to save your creation.
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        
+        const width = canvas.width;
+        const height = canvas.height;
+        
+        // Simulation parameters
+        let params = {
+            feedRate: 0.055,
+            killRate: 0.062,
+            diffA: 1.0,
+            diffB: 0.5,
+            timeStep: 1.0,
+            brushSize: 20,
+            colorScheme: 'solar',
+            inverted: false,
+            seedMode: 'inside'
+        };
+        
+        let isRunning = true;
+        let isMouseDown = false;
+        let mouseX = 0;
+        let mouseY = 0;
+        
+        // Grid arrays
+        let gridA = [];
+        let gridB = [];
+        let nextA = [];
+        let nextB = [];
+        
+        // Shared Clean-up palettes. Map scalar t (0..1) to RGB.
+        // Ground (t=0) resolves to the warm off-white base so the art sits on --bg.
+        const BG_RGB  = [246, 244, 239]; // #f6f4ef
+        const INK_RGB = [17, 17, 17];    // #111111
+        const ACC_RGB = [255, 79, 31];   // #ff4f1f
+        const BLU_RGB = [10, 132, 255];  // #0a84ff
+
+        function lerp3(a, b, t) {
+            return [
+                a[0] + (b[0] - a[0]) * t,
+                a[1] + (b[1] - a[1]) * t,
+                a[2] + (b[2] - a[2]) * t
+            ];
+        }
+
+        // Two-stop ramp: c0 -> c1 -> c2 across t in [0,1]
+        function ramp3(t, c0, c1, c2) {
+            if (t < 0.5) return lerp3(c0, c1, t * 2);
+            return lerp3(c1, c2, (t - 0.5) * 2);
+        }
+
+        const palettes = {
+            solar(t) {
+                return [
+                    Math.sin(t * Math.PI * 2.5) * 127 + 128,
+                    Math.sin(t * Math.PI * 3.0) * 127 + 128,
+                    Math.sin(t * Math.PI * 3.5) * 127 + 128
+                ];
+            },
+            ink(t)   { return lerp3(BG_RGB, INK_RGB, t); },
+            ember(t) { return ramp3(t, BG_RGB, ACC_RGB, INK_RGB); },
+            tide(t)  { return ramp3(t, BG_RGB, BLU_RGB, INK_RGB); }
+        };
+        
+        // Initialize grids
+        function initGrids() {
+            gridA = [];
+            gridB = [];
+            nextA = [];
+            nextB = [];
+            
+            for (let x = 0; x < width; x++) {
+                gridA[x] = [];
+                gridB[x] = [];
+                nextA[x] = [];
+                nextB[x] = [];
+                for (let y = 0; y < height; y++) {
+                    gridA[x][y] = 1.0;
+                    gridB[x][y] = 0.0;
+                    nextA[x][y] = 1.0;
+                    nextB[x][y] = 0.0;
+                }
+            }
+            
+            // Add initial seed in center
+            const centerX = Math.floor(width / 2);
+            const centerY = Math.floor(height / 2);
+            for (let i = -20; i <= 20; i++) {
+                for (let j = -20; j <= 20; j++) {
+                    if (i*i + j*j <= 400) {
+                        gridB[centerX + i][centerY + j] = 1.0;
+                    }
+                }
+            }
+        }
+        
+        // Laplacian calculation
+        function laplacian(grid, x, y) {
+            let sum = 0;
+            sum += grid[x][y] * -1;
+            sum += grid[(x + 1) % width][y] * 0.2;
+            sum += grid[(x - 1 + width) % width][y] * 0.2;
+            sum += grid[x][(y + 1) % height] * 0.2;
+            sum += grid[x][(y - 1 + height) % height] * 0.2;
+            sum += grid[(x + 1) % width][(y + 1) % height] * 0.05;
+            sum += grid[(x - 1 + width) % width][(y + 1) % height] * 0.05;
+            sum += grid[(x + 1) % width][(y - 1 + height) % height] * 0.05;
+            sum += grid[(x - 1 + width) % width][(y - 1 + height) % height] * 0.05;
+            return sum;
+        }
+        
+        // Update simulation
+        function update() {
+            for (let x = 0; x < width; x++) {
+                for (let y = 0; y < height; y++) {
+                    let a = gridA[x][y];
+                    let b = gridB[x][y];
+                    
+                    let laplaceA = laplacian(gridA, x, y);
+                    let laplaceB = laplacian(gridB, x, y);
+                    
+                    let reaction = a * b * b;
+                    
+                    nextA[x][y] = a + (params.diffA * laplaceA - reaction + params.feedRate * (1 - a)) * params.timeStep;
+                    nextB[x][y] = b + (params.diffB * laplaceB + reaction - (params.killRate + params.feedRate) * b) * params.timeStep;
+                    
+                    // Clamp values
+                    nextA[x][y] = Math.max(0, Math.min(1, nextA[x][y]));
+                    nextB[x][y] = Math.max(0, Math.min(1, nextB[x][y]));
+                }
+            }
+            
+            // Swap grids
+            [gridA, nextA] = [nextA, gridA];
+            [gridB, nextB] = [nextB, gridB];
+        }
+        
+        // Render
+        function render() {
+            const imageData = ctx.createImageData(width, height);
+            const data = imageData.data;
+            const palette = palettes[params.colorScheme] || palettes.solar;
+
+            for (let x = 0; x < width; x++) {
+                for (let y = 0; y < height; y++) {
+                    const idx = (y * width + x) * 4;
+                    const a = gridA[x][y];
+                    const b = gridB[x][y];
+
+                    // Scalar field value in 0..1
+                    let value = params.inverted ? a : b;
+                    if (value < 0) value = 0; else if (value > 1) value = 1;
+
+                    const rgb = palette(value);
+                    data[idx]     = rgb[0];
+                    data[idx + 1] = rgb[1];
+                    data[idx + 2] = rgb[2];
+                    data[idx + 3] = 255; // Alpha
+                }
+            }
+
+            ctx.putImageData(imageData, 0, 0);
+        }
+        
+        // Animation loop
+        function animate() {
+            if (isRunning) {
+                update();
+            }
+            render();
+            
+            // Handle mouse drawing
+            if (isMouseDown) {
+                addChemicalB(mouseX, mouseY, params.brushSize);
+            }
+            
+            requestAnimationFrame(animate);
+        }
+        
+        // Add chemical B at position
+        function addChemicalB(x, y, radius) {
+            const brushRadius = radius;
+            for (let i = -brushRadius; i <= brushRadius; i++) {
+                for (let j = -brushRadius; j <= brushRadius; j++) {
+                    if (i*i + j*j <= brushRadius*brushRadius) {
+                        const px = Math.floor(x + i);
+                        const py = Math.floor(y + j);
+                        if (px >= 0 && px < width && py >= 0 && py < height) {
+                            gridB[px][py] = 1.0;
+                        }
+                    }
+                }
+            }
+        }
+        
+        // Apply text mask
+        function applyText() {
+            const text = document.getElementById('textInput').value.trim();
+            if (!text) return;
+            
+            const fontSize = parseInt(document.getElementById('fontSize').value);
+            const fontWeight = document.getElementById('fontWeight').value;
+            const fontFamily = document.getElementById('fontFamily').value;
+            
+            // Create temporary canvas for text
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = width;
+            tempCanvas.height = height;
+            const tempCtx = tempCanvas.getContext('2d');
+            
+            // Draw text
+            tempCtx.fillStyle = 'white';
+            tempCtx.fillRect(0, 0, width, height);
+            tempCtx.fillStyle = 'black';
+            tempCtx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
+            tempCtx.textAlign = 'center';
+            tempCtx.textBaseline = 'middle';
+            tempCtx.fillText(text, width / 2, height / 2);
+            
+            // Get image data
+            const imageData = tempCtx.getImageData(0, 0, width, height);
+            const data = imageData.data;
+            
+            // Clear current simulation
+            clearSimulation();
+            
+            // Apply seeds based on text
+            for (let x = 0; x < width; x++) {
+                for (let y = 0; y < height; y++) {
+                    const idx = (y * width + x) * 4;
+                    const isText = data[idx] < 128; // Black pixels are text
+                    
+                    if (params.seedMode === 'inside' && isText) {
+                        gridB[x][y] = 1.0;
+                    } else if (params.seedMode === 'outside' && !isText) {
+                        gridB[x][y] = 1.0;
+                    }
+                }
+            }
+        }
+        
+        // Mouse events
+        canvas.addEventListener('mousedown', (e) => {
+            isMouseDown = true;
+            const rect = canvas.getBoundingClientRect();
+            mouseX = Math.floor((e.clientX - rect.left) * (width / rect.width));
+            mouseY = Math.floor((e.clientY - rect.top) * (height / rect.height));
+            addChemicalB(mouseX, mouseY, params.brushSize);
+        });
+        
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            mouseX = Math.floor((e.clientX - rect.left) * (width / rect.width));
+            mouseY = Math.floor((e.clientY - rect.top) * (height / rect.height));
+        });
+        
+        canvas.addEventListener('mouseup', () => {
+            isMouseDown = false;
+        });
+        
+        canvas.addEventListener('mouseleave', () => {
+            isMouseDown = false;
+        });
+        
+        // Touch support
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            isMouseDown = true;
+            const rect = canvas.getBoundingClientRect();
+            const touch = e.touches[0];
+            mouseX = Math.floor((touch.clientX - rect.left) * (width / rect.width));
+            mouseY = Math.floor((touch.clientY - rect.top) * (height / rect.height));
+            addChemicalB(mouseX, mouseY, params.brushSize);
+        });
+        
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            const rect = canvas.getBoundingClientRect();
+            const touch = e.touches[0];
+            mouseX = Math.floor((touch.clientX - rect.left) * (width / rect.width));
+            mouseY = Math.floor((touch.clientY - rect.top) * (height / rect.height));
+        });
+        
+        canvas.addEventListener('touchend', () => {
+            isMouseDown = false;
+        });
+        
+        // Control functions
+        function toggleSimulation() {
+            isRunning = !isRunning;
+            document.getElementById('playPauseText').innerHTML = isRunning ? 'Pause' : 'Play';
+        }
+        
+        function resetSimulation() {
+            initGrids();
+        }
+        
+        function clearSimulation() {
+            for (let x = 0; x < width; x++) {
+                for (let y = 0; y < height; y++) {
+                    gridA[x][y] = 1.0;
+                    gridB[x][y] = 0.0;
+                }
+            }
+        }
+        
+        function randomize() {
+            for (let i = 0; i < 50; i++) {
+                const x = Math.floor(Math.random() * width);
+                const y = Math.floor(Math.random() * height);
+                addChemicalB(x, y, 10);
+            }
+        }
+        
+        function setPattern(pattern) {
+            // Remove active class from all buttons
+            document.querySelectorAll('.pattern-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            switch(pattern) {
+                case 'coral':
+                    params.feedRate = 0.062;
+                    params.killRate = 0.061;
+                    break;
+                case 'mitosis':
+                    params.feedRate = 0.0367;
+                    params.killRate = 0.0649;
+                    break;
+                case 'spots':
+                    params.feedRate = 0.035;
+                    params.killRate = 0.065;
+                    break;
+                case 'waves':
+                    params.feedRate = 0.014;
+                    params.killRate = 0.054;
+                    break;
+                case 'maze':
+                    params.feedRate = 0.029;
+                    params.killRate = 0.057;
+                    break;
+                case 'custom':
+                    return;
+            }
+            updateControls();
+            resetSimulation();
+        }
+        
+        function setColorScheme(scheme) {
+            params.colorScheme = scheme;
+            const sel = document.getElementById('palette');
+            if (sel && sel.value !== scheme) sel.value = scheme;
+        }
+        
+        function setInvertMode(inverted) {
+            params.inverted = inverted;
+            document.querySelectorAll('.toggle-group')[1].querySelectorAll('.toggle-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+        }
+        
+        function setSeedMode(mode) {
+            params.seedMode = mode;
+            document.querySelectorAll('.toggle-group')[0].querySelectorAll('.toggle-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+        }
+        
+        function exportImage() {
+            const link = document.createElement('a');
+            link.download = `diffusion-reaction-${Date.now()}.png`;
+            link.href = canvas.toDataURL();
+            link.click();
+        }
+        
+        function updateControls() {
+            document.getElementById('feedRate').value = params.feedRate;
+            document.getElementById('feedInput').value = params.feedRate;
+            document.getElementById('feedDisplay').textContent = params.feedRate.toFixed(3);
+            
+            document.getElementById('killRate').value = params.killRate;
+            document.getElementById('killInput').value = params.killRate;
+            document.getElementById('killDisplay').textContent = params.killRate.toFixed(3);
+            
+            document.getElementById('diffA').value = params.diffA;
+            document.getElementById('diffAInput').value = params.diffA;
+            document.getElementById('diffADisplay').textContent = params.diffA.toFixed(1);
+            
+            document.getElementById('diffB').value = params.diffB;
+            document.getElementById('diffBInput').value = params.diffB;
+            document.getElementById('diffBDisplay').textContent = params.diffB.toFixed(1);
+        }
+        
+        // Setup control event listeners
+        function setupControls() {
+            // Feed rate
+            document.getElementById('feedRate').addEventListener('input', (e) => {
+                params.feedRate = parseFloat(e.target.value);
+                document.getElementById('feedInput').value = params.feedRate;
+                document.getElementById('feedDisplay').textContent = params.feedRate.toFixed(3);
+            });
+            
+            document.getElementById('feedInput').addEventListener('input', (e) => {
+                params.feedRate = parseFloat(e.target.value) || 0;
+                document.getElementById('feedRate').value = params.feedRate;
+                document.getElementById('feedDisplay').textContent = params.feedRate.toFixed(3);
+            });
+            
+            // Kill rate
+            document.getElementById('killRate').addEventListener('input', (e) => {
+                params.killRate = parseFloat(e.target.value);
+                document.getElementById('killInput').value = params.killRate;
+                document.getElementById('killDisplay').textContent = params.killRate.toFixed(3);
+            });
+            
+            document.getElementById('killInput').addEventListener('input', (e) => {
+                params.killRate = parseFloat(e.target.value) || 0;
+                document.getElementById('killRate').value = params.killRate;
+                document.getElementById('killDisplay').textContent = params.killRate.toFixed(3);
+            });
+            
+            // Diffusion A
+            document.getElementById('diffA').addEventListener('input', (e) => {
+                params.diffA = parseFloat(e.target.value);
+                document.getElementById('diffAInput').value = params.diffA;
+                document.getElementById('diffADisplay').textContent = params.diffA.toFixed(1);
+            });
+            
+            document.getElementById('diffAInput').addEventListener('input', (e) => {
+                params.diffA = parseFloat(e.target.value) || 0.1;
+                document.getElementById('diffA').value = params.diffA;
+                document.getElementById('diffADisplay').textContent = params.diffA.toFixed(1);
+            });
+            
+            // Diffusion B
+            document.getElementById('diffB').addEventListener('input', (e) => {
+                params.diffB = parseFloat(e.target.value);
+                document.getElementById('diffBInput').value = params.diffB;
+                document.getElementById('diffBDisplay').textContent = params.diffB.toFixed(1);
+            });
+            
+            document.getElementById('diffBInput').addEventListener('input', (e) => {
+                params.diffB = parseFloat(e.target.value) || 0.1;
+                document.getElementById('diffB').value = params.diffB;
+                document.getElementById('diffBDisplay').textContent = params.diffB.toFixed(1);
+            });
+            
+            // Brush size
+            document.getElementById('brushSize').addEventListener('input', (e) => {
+                params.brushSize = parseInt(e.target.value);
+                document.getElementById('brushDisplay').textContent = params.brushSize;
+            });
+            
+            // Time step
+            document.getElementById('timeStep').addEventListener('input', (e) => {
+                params.timeStep = parseFloat(e.target.value);
+                document.getElementById('timeStepDisplay').textContent = params.timeStep.toFixed(1);
+            });
+            
+            // Font size
+            document.getElementById('fontSize').addEventListener('input', (e) => {
+                document.getElementById('fontSizeDisplay').textContent = e.target.value;
+            });
+            
+            // Enter key on text input
+            document.getElementById('textInput').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    applyText();
+                }
+            });
+        }
+        
+        // Initialize
+        initGrids();
+        setupControls();
+        animate();
+    </script>
+</body>
+</html>
